@@ -123,8 +123,8 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
   <section class="card" aria-labelledby="h-dates">
     <h2 id="h-dates">Pregnancy dates</h2>
     <div class="cols">
-      <div class="field"><label for="conc">Pregnancy begins</label><input id="conc" type="date" value="2027-02-01"></div>
-      <div class="field"><label for="due">Expected due date</label><input id="due" type="date" value="2027-10-25"><span class="hint">Usually about 38 weeks after conception.</span></div>
+      <div class="field"><label for="conc">Pregnancy date</label><input id="conc" class="conc-in" type="date" value="2027-02-01"></div>
+      <div class="field"><label for="due">Expected due date</label><input id="due" class="due-in" type="date" value="2027-10-25"><span class="hint">Set automatically to 38 weeks after the pregnancy date. You can change it.</span></div>
     </div>
     <div class="keydates" id="keyDates"></div>
   </section>
@@ -176,6 +176,16 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
     <h1 id="h-sal">Salaried clinic job</h1>
     <p class="lede">A full-time job where she's on payroll (T4 and RL-1 slips). This is what makes her eligible for CNESST's preventive withdrawal, and it lets QPIP use her salary.</p>
   </div>
+
+  <section class="card" aria-labelledby="h-dSal">
+    <h2 id="h-dSal">When she gets pregnant</h2>
+    <div class="cols">
+      <div class="field"><label for="concSal">Pregnancy date</label><input id="concSal" class="conc-in" type="date"></div>
+      <div class="field"><label for="dueSal">Expected due date</label><input id="dueSal" class="due-in" type="date"><span class="hint">Set automatically to 38 weeks after the pregnancy date. You can change it.</span></div>
+    </div>
+    <div class="keydates" id="keyDatesSal"></div>
+    <p class="hint" style="margin:0">These dates are shared with the other pages. Change them here and every table updates.</p>
+  </section>
 
   <section class="card" aria-labelledby="h-salin">
     <h2 id="h-salin">The job</h2>
@@ -282,6 +292,16 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
     <h1 id="h-self">Stay self-employed</h1>
     <p class="lede">She keeps working shifts for clinics and the agency on a T4A. QPIP still pays her leave, but nothing pays her during the pregnancy if she can't work.</p>
   </div>
+
+  <section class="card" aria-labelledby="h-dSelf">
+    <h2 id="h-dSelf">When she gets pregnant</h2>
+    <div class="cols">
+      <div class="field"><label for="concSelf">Pregnancy date</label><input id="concSelf" class="conc-in" type="date"></div>
+      <div class="field"><label for="dueSelf">Expected due date</label><input id="dueSelf" class="due-in" type="date"><span class="hint">Set automatically to 38 weeks after the pregnancy date. You can change it.</span></div>
+    </div>
+    <div class="keydates" id="keyDatesSelf"></div>
+    <p class="hint" style="margin:0">These dates are shared with the other pages. Change them here and every table updates.</p>
+  </section>
 
   <section class="card" aria-labelledby="h-selfin">
     <h2 id="h-selfin">Her income</h2>
@@ -394,12 +414,13 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
     const qStart=add(dueSun,-28), cEnd=add(qStart,-1);
     const backDay=add(qStart,350);
     if(!wdTouched) $('wd').value=iso(wk24);
-    $('keyDates').innerHTML=[
+    const kd=list=>list.map(([d,t])=>`<div class="kd"><b>${d}</b><span>${t}</span></div>`).join('');
+    $('keyDates').innerHTML=kd([
       [fs(wk24),'24 completed weeks: clinical cleaning stops'],
       [fs(qStart),'QPIP maternity starts (salaried route)'],
       [fs(due),'Due date'],
       [fs(backDay),'Back to work after 50 weeks']
-    ].map(([d,t])=>`<div class="kd"><b>${d}</b><span>${t}</span></div>`).join('');
+    ]);
 
     // ---------- salaried ----------
     const G=(+$('rate').value||0)*(+$('hrs').value||0)*52, Gw=G/52;
@@ -445,6 +466,13 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
     $('noteSal').textContent=`Salary ${fmt(G)}/year. Withdrawal pays about ${fmt(netWk)}/week (90% of an estimated ${fmt(Math.min(G,QPIP_MAX)*NET_RATIO)} take-home pay). If the clinic moves her to safe non-clinical tasks instead, she keeps her full salary. QPIP here uses ${basisText}.`;
 
     // ---------- start-date check ----------
+    $('keyDatesSal').innerHTML=kd([
+      [fs(w0),'Clinical work stops (withdrawal starts)'],
+      [fs(cEnd),'Last CNESST day'],
+      [fs(qStart),'QPIP maternity starts'],
+      [fs(due),'Due date'],
+      [fs(backDay),'Back to work']
+    ]);
     const latest=add(w0,-182), ok26=weeksSal>=26;
     const preWeeks=js<preg?span(js,add(preg,-1))/7:0;
     $('jobHint').textContent=`Latest start for 26 full weeks of salary: ${fs(latest)}`;
@@ -483,6 +511,12 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
       ['Unpaid weeks',`${gap.toFixed(1)} wks`,gap?`${fs(wk24)} – ${fs(add(qS,-1))}`:'none']
     ]);
     $('noteSelf').textContent=`QPIP uses her net self-employed income of ${fmt(N)} (${fmt(Wn)}/week average). Moving maternity earlier (up to 16 weeks) can cover the unpaid weeks, but those weeks come off the end of her leave. They aren't added.`;
+    $('keyDatesSelf').innerHTML=kd([
+      [fs(wk24),'24 completed weeks: clinical cleaning unsafe'],
+      [fs(qS),'QPIP maternity starts'],
+      [fs(due),'Due date'],
+      [fs(add(qS,350)),'Back to work']
+    ]);
     $('refYear').innerHTML=`Benefits would start <strong>${fd(qS)}</strong>, so QPIP uses her <strong>${qS.getFullYear()-1} net income</strong>. Her ${qS.getFullYear()-1} tax return is the one that counts.`;
 
     // ---------- home ----------
@@ -543,7 +577,17 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
       <div class="warn">She can only claim <strong>12 months after registering</strong>. It covers illness and pregnancy complications with a doctor's note, but not a normal pregnancy. Once she claims, she has to keep paying for as long as she's self-employed.</div>`;
   }
 
-  ['conc','due','rate','hrs','net','early','jobStart'].forEach(id=>$(id).addEventListener('input',render));
+  ['rate','hrs','net','early','jobStart'].forEach(id=>$(id).addEventListener('input',render));
+  // Pregnancy and due dates appear on every page; keep the copies in sync.
+  const concIns=[...document.querySelectorAll('.conc-in')], dueIns=[...document.querySelectorAll('.due-in')];
+  const setAll=(list,v)=>list.forEach(i=>{i.value=v});
+  setAll(concIns,$('conc').value); setAll(dueIns,$('due').value);
+  concIns.forEach(i=>i.addEventListener('input',()=>{
+    setAll(concIns,i.value);
+    const c=D(i.value); if(c) setAll(dueIns,iso(add(c,266)));   // 38 weeks after conception
+    render();
+  }));
+  dueIns.forEach(i=>i.addEventListener('input',()=>{setAll(dueIns,i.value);render()}));
   $('wd').addEventListener('input',()=>{wdTouched=true;render()});
   $('wdReset').addEventListener('click',()=>{wdTouched=false;render()});
   route(); render();
