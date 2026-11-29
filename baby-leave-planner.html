@@ -180,11 +180,20 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
   <section class="card" aria-labelledby="h-salin">
     <h2 id="h-salin">The job</h2>
     <div class="cols">
+      <div class="field"><label for="jobStart">Job start date</label><input id="jobStart" type="date" value="2027-01-04"><span class="hint" id="jobHint"></span></div>
       <div class="field"><label for="rate">Hourly rate</label><input id="rate" type="number" min="0" step="1" value="42"></div>
       <div class="field"><label for="hrs">Hours per week</label><input id="hrs" type="number" min="0" step="1" value="35"><span class="hint">The protocol caps her at 40 h/week, then 35 h/week from 24 weeks.</span></div>
       <div class="field"><label for="wd">Clinical work stops (withdrawal or reassignment)</label><input id="wd" type="date"><button type="button" class="link" id="wdReset">Reset to 24 completed weeks</button></div>
     </div>
     <p class="hint" style="margin:0">Under CNESST's protocol for dental hygienists, the awkward postures of cleaning have to stop at <strong>24 completed weeks</strong>. That's when the clinic must move her to safe tasks or CNESST takes over. It can start sooner if the clinic can't meet the early conditions (listed further down).</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-start">
+    <div class="head"><h2 id="h-start">What this start date gets her</h2><span class="pill" id="startPill"></span></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Item</th><th>Result</th><th>Why</th></tr></thead>
+      <tbody id="startCheck"></tbody>
+    </table></div>
   </section>
 
   <section class="card" aria-labelledby="h-tl1">
@@ -395,9 +404,13 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
     // ---------- salaried ----------
     const G=(+$('rate').value||0)*(+$('hrs').value||0)*52, Gw=G/52;
     const netWk=.90*Math.min(G,QPIP_MAX)*NET_RATIO/52;
-    let w0=D($('wd').value)||wk24; if(w0<preg) w0=preg; if(w0>qStart) w0=qStart;
+    let w0=D($('wd').value)||wk24; if(w0<preg) w0=preg;
+    let js=D($('jobStart').value)||preg; if(js>qStart) js=qStart;
+    if(w0<js) w0=js; if(w0>qStart) w0=qStart;
     const sr=[]; const sal={work:0,withdraw:0,taxfree:0,mat:0,par:0,total:0};
-    if(w0>preg) sr.push({a:preg,b:add(w0,-1),what:'Working, with protocol limits (max 40 h/week, max 6 h standing per day)',by:'Clinic',wkText:fmt(Gw)+' gross',tot:span(preg,add(w0,-1))/7*Gw,tax:'Yes',kind:'work'});
+    if(js>preg) sr.push({a:preg,b:add(js,-1),what:'Still self-employed (her own shifts) until the job starts',by:'Her clinics and agency',wkText:'her shifts',tot:null,totText:'Not guaranteed',tax:'Yes'});
+    const wStart=js>preg?js:preg;
+    if(w0>wStart) sr.push({a:wStart,b:add(w0,-1),what:'Working, with protocol limits (max 40 h/week, max 6 h standing per day)',by:'Clinic',wkText:fmt(Gw)+' gross',tot:span(wStart,add(w0,-1))/7*Gw,tax:'Yes',kind:'work'});
     if(w0<qStart){
       const e1=minD(add(w0,4),cEnd);
       sr.push({a:w0,b:e1,what:'Clinical work stops. Preventive withdrawal (first 5 working days)',by:'Clinic, at 100%',wkText:fmt(Gw)+' gross',tot:Gw*Math.min(5,span(w0,e1))/5,tax:'Yes',kind:'wd1'});
@@ -408,7 +421,14 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
         if(s3<=cEnd) sr.push({a:s3,b:cEnd,what:'Preventive withdrawal',by:'CNESST, at 90% of net, every 2 weeks',wk:netWk,tot:span(s3,cEnd)/7*netWk,tax:'No',kind:'wd'});
       }
     }
-    const Wq=Math.min(G,QPIP_MAX)/52;
+    // QPIP basis: average of the 26 weeks before clinical work stops (CNESST weeks skipped via extension).
+    const winStart=add(w0,-182), salFrom=js>winStart?js:winStart;
+    const weeksSal=w0>salFrom?Math.min(span(salFrom,add(w0,-1))/7,26):0;
+    const fullW=Math.min(G,QPIP_MAX)/52, partW=fullW*weeksSal/26, selfW=Math.min(N,QPIP_MAX)/52;
+    let Wq, basis;
+    if(weeksSal>=26){Wq=fullW;basis='salary'}
+    else if(partW>=selfW){Wq=partW;basis='partial'}
+    else {Wq=selfW;basis='self'}
     const salRows=sr.concat(qpipRows(qStart,Wq,due));
     salRows.forEach(r=>{if(r.tot==null)return;sal.total+=r.tot;
       if(r.kind==='work')sal.work+=r.tot; if(r.kind==='wd1')sal.withdraw+=r.tot;
@@ -421,7 +441,29 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
       ['Preventive withdrawal',fmt(sal.withdraw),`${wdWeeks.toFixed(1)} weeks, ${fmt(sal.taxfree)} tax-free`],
       ['QPIP leave',fmt(sal.mat+sal.par),`50 weeks, ${fs(qStart)} – ${fs(add(qStart,349))}`]
     ]);
-    $('noteSal').textContent=`Salary ${fmt(G)}/year. Withdrawal pays about ${fmt(netWk)}/week (90% of an estimated ${fmt(Math.min(G,QPIP_MAX)*NET_RATIO)} take-home pay). If the clinic moves her to safe non-clinical tasks instead, she keeps her full salary. QPIP here uses her salary (${fmt(Wq)}/week average).`;
+    const basisText={salary:`her full salary (${fmt(Wq)}/week average)`,partial:`her salary averaged over 26 weeks, with the weeks before the job counted as $0 (${fmt(Wq)}/week)`,self:`her self-employed income (${fmt(Wq)}/week), because that beats a salary average over too few weeks`}[basis];
+    $('noteSal').textContent=`Salary ${fmt(G)}/year. Withdrawal pays about ${fmt(netWk)}/week (90% of an estimated ${fmt(Math.min(G,QPIP_MAX)*NET_RATIO)} take-home pay). If the clinic moves her to safe non-clinical tasks instead, she keeps her full salary. QPIP here uses ${basisText}.`;
+
+    // ---------- start-date check ----------
+    const latest=add(w0,-182), ok26=weeksSal>=26;
+    const preWeeks=js<preg?span(js,add(preg,-1))/7:0;
+    $('jobHint').textContent=`Latest start for 26 full weeks of salary: ${fs(latest)}`;
+    $('startPill').textContent=ok26?'26-week check passed':'Under 26 weeks';
+    $('startPill').className='pill'+(ok26?'':' alt');
+    const chk=[
+      ['Job start',fd(js),js<preg?`${preWeeks.toFixed(1)} weeks before the pregnancy`:(js>preg?'After the pregnancy begins. Until then she is still self-employed':'Same day the pregnancy begins')],
+      ['Salary before the pregnancy',js<preg?fmt(preWeeks*Gw):'$0',js<preg?`${preWeeks.toFixed(1)} weeks × ${fmt(Gw)}. Not included in the totals below, which start at the pregnancy`:'Starts at or after the pregnancy'],
+      ['CNESST coverage','✓ From the first day','No minimum time on the job. She just has to be an employee when she hands in the certificate'],
+      ['CNESST weekly amount',`~${fmt(netWk)} tax-free`,'Based on the full-time salary in her contract, so the start date doesn\'t change it. Without written hours, CNESST may use what she actually earned, which is less if she just started'],
+      ['Salary weeks before clinical work stops',`${weeksSal.toFixed(1)} of 26`,ok26?`✓ Full 26 weeks, ${fs(add(w0,-182))} – ${fs(add(w0,-1))}`:`⚠ Starting by ${fs(latest)} gets the full 26 weeks`],
+      ['QPIP based on',{salary:'Full salary',partial:'Partial salary average',self:'Self-employed income'}[basis],{salary:'QPIP averages the 26 weeks before her clinical work stops',partial:'Fewer than 26 salary weeks. The planner counts the missing weeks as $0 (to confirm with QPIP)',self:'Fewer than 26 salary weeks, so QPIP uses whichever is better for her: here, her self-employed income'}[basis]],
+      ['QPIP maternity weekly',fmt(.70*Wq),`70% of ${fmt(Wq)}/week`+(basis==='salary'?'':`. With the full 26 weeks of salary it would be ${fmt(.70*fullW)}`)],
+      ['Clinical work stops',fd(w0),'24 completed weeks, or the date you set'],
+      ['Last CNESST day',fd(cEnd),'4 weeks before the due-date week'],
+      ['QPIP starts',fd(qStart),`50 weeks to ${fs(add(qStart,349))}`],
+      ['Total from the pregnancy',fmt(sal.total),`${fmt(sal.taxfree)} of it tax-free`]
+    ];
+    $('startCheck').innerHTML=chk.map(([a,b,c])=>`<tr><td class="wrap"><strong>${a}</strong></td><td>${b}</td><td class="wrap">${c}</td></tr>`).join('');
 
     // ---------- self-employed ----------
     const qS=add(dueSun,-7*early), Wn=Math.min(N,QPIP_MAX)/52;
@@ -466,7 +508,7 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
     const refYr=qStart.getFullYear()-1;
     const phases=[
       {t:'Before you start trying',steps:[
-        {b:'Land a full-time salaried job',w:`Start by ${fs(add(w0,-182))} at the latest`,p:`CNESST has no minimum time on the job. QPIP averages her pay over 26 weeks, so she needs 26 full weeks of salary before clinical work stops on ${fs(w0)}. If she might conceive earlier than planned, start earlier. Weeks with no pay, like a holiday closure, can drag the average down.`,
+        {b:'Land a full-time salaried job',w:`Planned start ${fs(js)}: ${weeksSal>=26?'✓ full 26 weeks':'⚠ only '+weeksSal.toFixed(1)+' of 26 weeks'}. Latest: ${fs(add(w0,-182))}`,p:`CNESST has no minimum time on the job. QPIP averages her pay over 26 weeks, so she needs 26 full weeks of salary before clinical work stops on ${fs(w0)}. If she might conceive earlier than planned, start earlier. Weeks with no pay, like a holiday closure, can drag the average down.`,
           l:['On payroll with T4 and RL-1 slips, not invoices or a T4A','Contract states full-time hours (35 h) and the hourly rate','Quebec clinic, not a hospital, CHSLD or school (those use a different protocol)','Ask whether the clinic uses nitrous oxide, its X-ray permit and its amalgam setup (see the CNESST section)']},
         {b:'Pre-pregnancy checkup and vaccines',w:`By ${fs(add(preg,-35))}`,p:'Check immunity and update measles, rubella, mumps, chickenpox, whooping cough and hepatitis B. Some of these can\'t be given during pregnancy. Start folic acid.'},
         {b:'Line up who will follow the pregnancy',w:'Now',p:'Register for a family doctor or a clinic in your area now. A doctor, specialized nurse practitioner or midwife can sign the CNESST certificate.'},
@@ -501,7 +543,7 @@ footer{color:var(--muted);font-size:.8rem;max-width:85ch}
       <div class="warn">She can only claim <strong>12 months after registering</strong>. It covers illness and pregnancy complications with a doctor's note, but not a normal pregnancy. Once she claims, she has to keep paying for as long as she's self-employed.</div>`;
   }
 
-  ['conc','due','rate','hrs','net','early'].forEach(id=>$(id).addEventListener('input',render));
+  ['conc','due','rate','hrs','net','early','jobStart'].forEach(id=>$(id).addEventListener('input',render));
   $('wd').addEventListener('input',()=>{wdTouched=true;render()});
   $('wdReset').addEventListener('click',()=>{wdTouched=false;render()});
   route(); render();
