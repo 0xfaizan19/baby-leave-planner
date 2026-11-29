@@ -1,0 +1,509 @@
+<title>Baby Leave Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: three hash-routed pages (home, salaried, self-employed) under one sticky tab bar; single column of cards. */
+:root{
+  --bg:#f3f6f7; --surface:#ffffff; --fg:#17262b; --muted:#5a6d73; --line:#d8e1e4;
+  --accent:#1f6f78; --accent-soft:#e1eff0; --warn:#9a6a12; --warn-soft:#fbf1dc;
+  --bar-a:#1f6f78; --bar-b:#7fb7bd; --bar-c:#c9a24a; --bar-d:#9aa9ad;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1a1d; --surface:#16252a; --fg:#e4eef0; --muted:#94a9ae; --line:#284047;
+  --accent:#5fc1ca; --accent-soft:#173a3f; --warn:#e2b45a; --warn-soft:#3a2f17;
+  --bar-a:#5fc1ca; --bar-b:#2f7f88; --bar-c:#d6b25e; --bar-d:#566a70; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1a1d; --surface:#16252a; --fg:#e4eef0; --muted:#94a9ae; --line:#284047;
+  --accent:#5fc1ca; --accent-soft:#173a3f; --warn:#e2b45a; --warn-soft:#3a2f17;
+  --bar-a:#5fc1ca; --bar-b:#2f7f88; --bar-c:#d6b25e; --bar-d:#566a70; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.inner{max-width:1040px;margin:0 auto}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar .inner{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-block:10px}
+.brand{font-family:var(--display);font-weight:700;font-size:1.05rem;margin-right:auto}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.9rem;padding:7px 12px;border-radius:999px}
+nav a:hover{color:var(--fg);background:var(--bg)}
+nav a[aria-current=page]{background:var(--accent);color:var(--surface)}
+main{padding-block:26px 48px}
+.page{display:grid;gap:20px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:1.9rem;letter-spacing:-.01em}
+h2{font-size:1.15rem}
+h3{font-size:1rem}
+.lede{color:var(--muted);max-width:70ch;margin:6px 0 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:14px;min-width:0}
+.field{display:grid;gap:5px;min-width:0}
+label{font-weight:600;font-size:.9rem}
+.hint{color:var(--muted);font-size:.82rem}
+input[type=number],input[type=date]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+button.link{font:inherit;font-size:.82rem;color:var(--accent);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline;justify-self:start}
+.eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.callout{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:.9rem}
+.callout strong{color:var(--accent)}
+.warn{background:var(--warn-soft);border-radius:10px;padding:12px 14px;font-size:.88rem}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:700px){.cols3{grid-template-columns:1fr}}
+.big{font-family:var(--display);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);font-size:.85rem}
+.route{display:grid;gap:10px;align-content:start}
+.route a.go{font-weight:600;color:var(--accent);font-size:.9rem}
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+td.num,th.num{text-align:right}
+td.wrap{white-space:normal;min-width:190px}
+tr.total td{font-weight:700;border-bottom:none}
+tr.due td{background:var(--accent-soft);font-weight:600;color:var(--accent)}
+tr.back td{color:var(--muted);font-style:italic}
+td.dim{color:var(--muted);white-space:normal;min-width:150px}
+.bars{display:grid;gap:10px}
+.bar-row{display:grid;grid-template-columns:120px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:.85rem}
+@media (max-width:560px){.bar-row{grid-template-columns:90px minmax(0,1fr) 80px}}
+.track{height:22px;background:var(--bg);border-radius:6px;display:flex;overflow:hidden}
+.seg-a{background:var(--bar-a)} .seg-b{background:var(--bar-b)} .seg-c{background:var(--bar-c)} .seg-d{background:var(--bar-d)}
+.seg-e{background:repeating-linear-gradient(45deg,var(--bar-d) 0 4px,transparent 4px 8px)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.pill{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.pill.alt{background:var(--warn-soft);color:var(--warn)}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.keydates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kd{border-left:3px solid var(--accent);padding:2px 0 2px 10px}
+.kd b{display:block;font-variant-numeric:tabular-nums}
+.kd span{color:var(--muted);font-size:.82rem}
+.right{text-align:right}
+/* action plan */
+.phase{display:grid;gap:10px}
+.phase h3{color:var(--accent)}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s var(--start,0)}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+ol.steps li::before{content:counter(s);font-family:var(--display);font-weight:700;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:.9rem}
+.step b{display:block}
+.step .when{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.step p{margin:0;color:var(--fg);font-size:.9rem}
+.step ul{margin:4px 0 0;padding-left:18px;font-size:.88rem}
+.check{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.9rem}
+.check li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
+.check li::before{content:"✓";color:var(--accent);font-weight:700}
+footer{color:var(--muted);font-size:.8rem;max-width:85ch}
+@media (prefers-reduced-motion:no-preference){.track>div{transition:width .25s ease}}
+</style>
+
+<header class="topbar gut">
+  <div class="inner">
+    <span class="brand">Baby Leave Planner</span>
+    <nav aria-label="Pages">
+      <a href="#home" data-page="home">Overview</a>
+      <a href="#salaried" data-page="salaried">Salaried job</a>
+      <a href="#self-employed" data-page="self-employed">Self-employed</a>
+    </nav>
+  </div>
+</header>
+
+<main class="gut"><div class="inner">
+
+<!-- ================= HOME ================= -->
+<section class="page" id="page-home" aria-labelledby="h-home">
+  <div>
+    <div class="eyebrow">Quebec · 2026 rules · QPIP basic plan · all leave taken by her</div>
+    <h1 id="h-home">Which route pays more?</h1>
+    <p class="lede">Your wife is a dental hygienist living in Quebec. This compares two routes: taking a full-time salaried clinic job, or staying self-employed. You take no leave. Every starting figure is an <strong>example</strong> (pregnancy Feb 1, 2027, due Oct 25, 2027). Change them and every page updates.</p>
+  </div>
+
+  <section class="card" aria-labelledby="h-dates">
+    <h2 id="h-dates">Pregnancy dates</h2>
+    <div class="cols">
+      <div class="field"><label for="conc">Pregnancy begins</label><input id="conc" type="date" value="2027-02-01"></div>
+      <div class="field"><label for="due">Expected due date</label><input id="due" type="date" value="2027-10-25"><span class="hint">Usually about 38 weeks after conception.</span></div>
+    </div>
+    <div class="keydates" id="keyDates"></div>
+  </section>
+
+  <div class="cols">
+    <section class="card route" aria-labelledby="h-r1">
+      <div class="eyebrow">Route 1</div>
+      <h2 id="h-r1">Salaried clinic job</h2>
+      <div class="big" id="homeSalTot">$0</div>
+      <div class="sub" id="homeSalSub"></div>
+      <a class="go" href="#salaried">See the timeline and action plan →</a>
+    </section>
+    <section class="card route" aria-labelledby="h-r2">
+      <div class="eyebrow">Route 2</div>
+      <h2 id="h-r2">Stay self-employed</h2>
+      <div class="big" id="homeSelfTot">$0</div>
+      <div class="sub" id="homeSelfSub"></div>
+      <a class="go" href="#self-employed">See the timeline →</a>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="h-cmp">
+    <h2 id="h-cmp">Money from the start of the pregnancy to the end of leave</h2>
+    <div class="legend">
+      <span><span class="sw seg-d"></span>Pay from working</span>
+      <span><span class="sw seg-e"></span>Shift income (not guaranteed)</span>
+      <span><span class="sw seg-c"></span>Preventive withdrawal (tax-free)</span>
+      <span><span class="sw seg-a"></span>QPIP maternity</span>
+      <span><span class="sw seg-b"></span>QPIP parental</span>
+    </div>
+    <div class="bars" id="bars"></div>
+    <div class="callout" id="cmpNote"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-plans">
+    <h2 id="h-plans">Her 50 weeks of QPIP (basic plan)</h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Piece</th><th class="num">Weeks</th><th class="num">Salaried $/wk</th><th class="num">Self-employed $/wk</th></tr></thead>
+      <tbody id="planRows"></tbody>
+    </table></div>
+    <p class="hint" style="margin:0">Before tax. QPIP benefits are taxable. Average weekly income is capped at $103,000 ÷ 52 for 2026. The salaried column assumes QPIP uses her salary.</p>
+  </section>
+</section>
+
+<!-- ================= SALARIED ================= -->
+<section class="page" id="page-salaried" aria-labelledby="h-sal" hidden>
+  <div>
+    <div class="eyebrow">Route 1 · basic plan · all leave taken by her</div>
+    <h1 id="h-sal">Salaried clinic job</h1>
+    <p class="lede">A full-time job where she's on payroll (T4 and RL-1 slips). This is what makes her eligible for CNESST's preventive withdrawal, and it lets QPIP use her salary.</p>
+  </div>
+
+  <section class="card" aria-labelledby="h-salin">
+    <h2 id="h-salin">The job</h2>
+    <div class="cols">
+      <div class="field"><label for="rate">Hourly rate</label><input id="rate" type="number" min="0" step="1" value="42"></div>
+      <div class="field"><label for="hrs">Hours per week</label><input id="hrs" type="number" min="0" step="1" value="35"><span class="hint">The protocol caps her at 40 h/week, then 35 h/week from 24 weeks.</span></div>
+      <div class="field"><label for="wd">Clinical work stops (withdrawal or reassignment)</label><input id="wd" type="date"><button type="button" class="link" id="wdReset">Reset to 24 completed weeks</button></div>
+    </div>
+    <p class="hint" style="margin:0">Under CNESST's protocol for dental hygienists, the awkward postures of cleaning have to stop at <strong>24 completed weeks</strong>. That's when the clinic must move her to safe tasks or CNESST takes over. It can start sooner if the clinic can't meet the early conditions (listed further down).</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-tl1">
+    <div class="head"><h2 id="h-tl1">Week by week</h2><span class="pill">Basic plan</span></div>
+    <div class="cols3" id="sumSal"></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Dates</th><th>What</th><th>Paid by</th><th class="num">Weekly</th><th class="num">Total</th><th>Taxed?</th></tr></thead>
+      <tbody id="tlSal"></tbody>
+    </table></div>
+    <p class="hint" style="margin:0" id="noteSal"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-plan">
+    <h2 id="h-plan">Action plan to get the most money</h2>
+    <p class="sub" style="margin:0">The dates follow from the pregnancy and due dates you entered on the Overview page.</p>
+    <div id="actionPlan" style="display:grid;gap:20px"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-elig">
+    <h2 id="h-elig">CNESST eligibility criteria</h2>
+    <p style="margin:0;font-size:.92rem">To get reassignment or preventive withdrawal under the <em>Safe Maternity Experience</em> program (<em>Pour une maternité sans danger</em>), she must meet <strong>all</strong> of these, and none of the exclusions.</p>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Criterion</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td class="wrap"><strong>Pregnant or breastfeeding</strong></td><td class="wrap">Applies from the start of the pregnancy, and again while breastfeeding after she returns to work.</td></tr>
+        <tr><td>2</td><td class="wrap"><strong>A "worker"</strong> under Quebec's Act respecting occupational health and safety</td><td class="wrap">Someone employed by an employer. Paid on payroll, not by invoice.</td></tr>
+        <tr><td>3</td><td class="wrap"><strong>Exposed to the hazards named on her certificate</strong></td><td class="wrap">The doctor, specialized nurse practitioner or midwife fills out the certificate. For her job it cites protocol PMSD 103A.3.</td></tr>
+        <tr><td>4</td><td class="wrap"><strong>Fit to work</strong></td><td class="wrap">The program removes risks from the job. It doesn't cover a pregnancy complication that stops her from working at all.</td></tr>
+        <tr><td>5</td><td class="wrap"><strong>Available for reassignment</strong></td><td class="wrap">She has to accept safe tasks if the clinic offers them, at her usual pay.</td></tr>
+        <tr><td>6</td><td class="wrap"><strong>Gave the certificate to her employer</strong></td><td class="wrap">Nothing starts until the clinic has it.</td></tr>
+        <tr><td>✕</td><td class="wrap"><strong>Not eligible</strong></td><td class="wrap">A self-employed person whose business isn't incorporated; someone working outside Quebec; an employer with no establishment in Quebec; a federally regulated workplace.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="hint" style="margin:0">There's no minimum time on the job, and nothing to register for in advance.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-fit">
+    <h2 id="h-fit">How this applies to your wife</h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Criterion</th><th>Today: self-employed (T4A)</th><th>As a salaried clinic employee</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td class="wrap">Pregnant</td><td class="wrap">✓ Once pregnant</td><td class="wrap">✓ Once pregnant</td></tr>
+        <tr><td>2</td><td class="wrap">A worker (employee)</td><td class="wrap"><strong>✕ Fails.</strong> Clinic shifts paid on a T4A make her a self-employed sole proprietor. The agency counts too, unless it pays her on payroll with an RL-1.</td><td class="wrap"><strong>✓ Meets it</strong> as long as she's on payroll (T4 and RL-1) with a Quebec clinic.</td></tr>
+        <tr><td>3</td><td class="wrap">Exposed to hazards</td><td class="wrap">The hazards are real (posture, standing, nitrous oxide, X-rays, infections), but they don't count without an employer.</td><td class="wrap">✓ Protocol 103A.3 lists them. From 24 completed weeks, cleaning postures have to stop, which is what triggers withdrawal in practice.</td></tr>
+        <tr><td>4</td><td class="wrap">Fit to work</td><td class="wrap">Not relevant</td><td class="wrap">✓ In a normal pregnancy. A complication that stops all work would fall under sick leave, not this program.</td></tr>
+        <tr><td>5</td><td class="wrap">Available for reassignment</td><td class="wrap">Not relevant</td><td class="wrap">✓ If the clinic offers front-desk or admin work at full pay, she takes it. Pay stays at 100%, which is better than 90% of net.</td></tr>
+        <tr><td>6</td><td class="wrap">Certificate given to employer</td><td class="wrap">No employer to give it to</td><td class="wrap">✓ She hands it in right after the first appointment (see the action plan).</td></tr>
+        <tr><td>✕</td><td class="wrap">Exclusions</td><td class="wrap"><strong>She's in one</strong>: self-employed and not incorporated</td><td class="wrap">✓ None, if the clinic is in Quebec and isn't a hospital, CHSLD or school</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout"><strong>Bottom line:</strong> as things stand, she isn't eligible, only because of criterion 2. A full-time payroll job at a Quebec clinic fixes that. Nothing else has to change, and she doesn't have to have been there for any minimum time. One thing to check now: ask the agency which slip it sends her. If it's an <strong>RL-1</strong> rather than a T4A, she's already the agency's employee for those shifts.</div>
+  </section>
+
+  <section class="card" aria-labelledby="h-cn">
+    <h2 id="h-cn">CNESST: what to have ready before trying</h2>
+    <p style="margin:0;font-size:.92rem">There's <strong>nothing to sign up for</strong>. An employee of a Quebec employer is covered automatically, and there's <strong>no minimum time on the job</strong>. Coverage is lost if she isn't really an employee, or if no one can sign the certificate quickly. So the prep is about those two things.</p>
+    <ul class="check">
+      <li><span><strong>Be a real employee.</strong> Paid on payroll with T4 and RL-1 slips, not invoices or a T4A. CNESST excludes self-employed people who aren't incorporated. If she goes through an agency, the agency has to employ her on payroll.</span></li>
+      <li><span><strong>Get the hours in writing.</strong> A contract that states full-time hours and the hourly rate. CNESST can then base its payments on the contract instead of her short pay history.</span></li>
+      <li><span><strong>Line up who will sign the certificate.</strong> A doctor, a specialized nurse practitioner or a midwife doing her pregnancy follow-up. In Quebec, finding one takes time. Register now for a family doctor or a clinic in your area, and if she'd like a midwife, register as soon as the test is positive.</span></li>
+      <li><span><strong>Update her vaccines before trying.</strong> The protocol only lets her keep working around patients if she's vaccinated for health workers: measles, rubella, mumps, chickenpox, whooping cough and hepatitis B. Some of these can't be given during pregnancy, so get them at least a month before trying.</span></li>
+      <li><span><strong>Know the protocol for her job.</strong> <em>Protocole PMSD 103A.3, hygiénistes dentaires</em>, October 2025. Her certificate will cite it. The conditions are below.</span></li>
+      <li><span><strong>Check the clinic is set up for it.</strong> The clinic files the reimbursement claim with CNESST through its online account, and that claim opens her file. Small clinics may never have done one, so ask early.</span></li>
+    </ul>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Risk in protocol 103A.3</th><th>From the start of pregnancy</th><th>From 24 completed weeks</th></tr></thead>
+      <tbody>
+        <tr><td>Hours</td><td class="wrap">Max 40 h/week, at least 32 h off in a row each week</td><td class="wrap">Max 35 h/week; no work between 9 pm and midnight</td></tr>
+        <tr><td>Standing</td><td class="wrap">Max 6 h total per day</td><td class="wrap">Max 4 h total per day</td></tr>
+        <tr><td>Awkward postures (bending forward, raised shoulders and neck)</td><td class="wrap">Adjust the chair, lighting and positioning</td><td class="wrap"><strong>Eliminated</strong>, which in practice ends clinical cleaning</td></tr>
+        <tr><td>Lifting</td><td class="wrap">Nothing over 15 kg; 10–15 kg at most 10 times per shift</td><td class="wrap">Same</td></tr>
+        <tr><td>X-rays</td><td class="wrap">Can continue if the clinic has a valid permit, she's trained, equipment is checked every 3 years and she wears her dosimeter</td><td class="wrap">Same</td></tr>
+        <tr><td>Nitrous oxide</td><td class="wrap">She leaves the clinic from when it's used until the next morning</td><td class="wrap">Same</td></tr>
+        <tr><td>Mercury (amalgams), ethylene oxide (sterilizer)</td><td class="wrap">Removed from those tasks or rooms unless the clinic meets the safety conditions</td><td class="wrap">Same</td></tr>
+        <tr><td>Infections (blood-borne, measles, rubella, whooping cough, CMV, chickenpox…)</td><td class="wrap">Can continue with full infection control <strong>and</strong> up-to-date vaccines</td><td class="wrap">Same</td></tr>
+      </tbody>
+    </table></div>
+    <p class="hint" style="margin:0">If the clinic can't meet a condition from the start (for example, it can't keep her standing under 6 hours), it must reassign her or she goes on withdrawal right away. That's why the withdrawal date above can be changed.</p>
+  </section>
+</section>
+
+<!-- ================= SELF-EMPLOYED ================= -->
+<section class="page" id="page-self-employed" aria-labelledby="h-self" hidden>
+  <div>
+    <div class="eyebrow">Route 2 · basic plan · all leave taken by her</div>
+    <h1 id="h-self">Stay self-employed</h1>
+    <p class="lede">She keeps working shifts for clinics and the agency on a T4A. QPIP still pays her leave, but nothing pays her during the pregnancy if she can't work.</p>
+  </div>
+
+  <section class="card" aria-labelledby="h-selfin">
+    <h2 id="h-selfin">Her income</h2>
+    <div class="cols">
+      <div class="field">
+        <label for="net">Net self-employment income for the year QPIP looks at</label>
+        <input id="net" type="number" min="0" step="1000" value="60000">
+        <span class="hint">Example only. Her net business income after expenses, from line 27 of Schedule L on her Quebec return.</span>
+      </div>
+      <div class="field">
+        <label for="early">Start maternity benefits <span id="earlyOut">4</span> weeks before the due-date week</label>
+        <input id="early" type="range" min="0" max="16" value="4">
+        <span class="hint">She can start up to 16 weeks early. Starting earlier moves weeks to before the birth. The total stays the same.</span>
+      </div>
+    </div>
+    <div class="callout" id="refYear"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-tl2">
+    <div class="head"><h2 id="h-tl2">Week by week</h2><span class="pill alt">Basic plan</span></div>
+    <div class="cols3" id="sumSelf"></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Dates</th><th>What</th><th>Paid by</th><th class="num">Weekly</th><th class="num">Total</th><th>Taxed?</th></tr></thead>
+      <tbody id="tlSelf"></tbody>
+    </table></div>
+    <p class="hint" style="margin:0" id="noteSelf"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-know">
+    <h2 id="h-know">Good to know on this route</h2>
+    <ul class="check">
+      <li><span><strong>QPIP uses last year's net income.</strong> Her benefit is her net business income for the calendar year before benefits start, divided by 52. Skipping optional deductions on that year's return (like depreciation on her car) raises it.</span></li>
+      <li><span><strong>No CNESST.</strong> Self-employed people who aren't incorporated can't get preventive withdrawal. The same postures are still risky after 24 weeks, but nobody pays her for stopping.</span></li>
+      <li><span><strong>Earliest QPIP start is 16 weeks before the due-date week.</strong> She can use that to stop early, but those weeks come off the end of her maternity leave. They're not extra.</span></li>
+      <li><span><strong>She can do a few shifts on QPIP.</strong> She has to cut her work time by at least 40%. She can earn up to (her average weekly income − her benefit) each week without losing any benefit.</span></li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-ei">
+    <h2 id="h-ei">Optional: EI sickness cover for self-employed people</h2>
+    <div id="eiBody"></div>
+  </section>
+</section>
+
+<footer style="margin-top:28px">
+  Estimates based on 2026 rules: QPIP maximum insurable earnings $103,000; basic plan 18 weeks maternity at 70%, then 32 parental weeks (7 at 70%, 25 at 55%), all taken by her. CNESST preventive withdrawal pays 90% of net pay, tax-free: the clinic pays the first 5 working days at 100% and the next 14 days at 90% of net, then CNESST pays every 2 weeks until 4 weeks before the due-date week. Take-home pay here is a rough 71.7% of gross; CNESST uses its own table. Hygienist risks are from CNESST protocol PMSD 103A.3 (October 2025). If she starts the salaried job only shortly before the pregnancy, QPIP may use her previous year's self-employed income instead of her salary. Confirm with the QPIP office and CNESST before deciding.
+</footer>
+
+</div></main>
+
+<script>
+(function(){
+  const QPIP_MAX=103000, EI_MAX=68900, EI_WK_MAX=729, NET_RATIO=0.717;
+  const $=id=>document.getElementById(id);
+  const fmt=n=>n.toLocaleString('en-CA',{style:'currency',currency:'CAD',maximumFractionDigits:0});
+
+  // ---------- routing ----------
+  const PAGES=['home','salaried','self-employed'];
+  function route(){
+    const h=location.hash.slice(1); const p=PAGES.includes(h)?h:'home';
+    PAGES.forEach(id=>{$('page-'+id).hidden=id!==p});
+    document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.page===p)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  }
+  window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+
+  // ---------- dates (local noon, so daylight-saving never shifts a day) ----------
+  const D=s=>{if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+  const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+  const span=(a,b)=>Math.round((b-a)/864e5)+1;
+  const fd=d=>d.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  const fs=d=>d.toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'});
+  const len=n=>n<7?`${n} day${n===1?'':'s'}`:(n%7===0?`${n/7} wk${n===7?'':'s'}`:`${(n/7).toFixed(1)} wks`);
+  const minD=(a,b)=>a<b?a:b;
+
+  let wdTouched=false;
+
+  function qpipRows(start, Wk, due){
+    return [
+      {a:start,b:add(start,125),what:'<strong>QPIP maternity</strong> at 70%',by:'QPIP',wk:.70*Wk,tot:18*.70*Wk,tax:'Yes',kind:'mat'},
+      {due:true,date:due},
+      {a:add(start,126),b:add(start,174),what:'<strong>QPIP parental</strong> at 70%',by:'QPIP',wk:.70*Wk,tot:7*.70*Wk,tax:'Yes',kind:'par'},
+      {a:add(start,175),b:add(start,349),what:'<strong>QPIP parental</strong> at 55%',by:'QPIP',wk:.55*Wk,tot:25*.55*Wk,tax:'Yes',kind:'par'},
+      {back:add(start,350)}
+    ];
+  }
+  function drawTimeline(tbody, rows){
+    let i=0;
+    tbody.innerHTML=rows.map(r=>{
+      if(r.due) return `<tr class="due"><td>★</td><td>${fd(r.date)}</td><td class="wrap" colspan="5">Due date</td></tr>`;
+      if(r.back) return `<tr class="back"><td></td><td>${fd(r.back)}</td><td class="wrap" colspan="5">Back to work</td></tr>`;
+      if(r.total) return `<tr class="total"><td></td><td>${r.label}</td><td class="wrap" colspan="3">${r.note||''}</td><td class="num">${fmt(r.tot)}</td><td></td></tr>`;
+      i++;
+      return `<tr><td>${i}</td><td>${fd(r.a)} – ${fd(r.b)}<div class="hint">${len(span(r.a,r.b))}</div></td><td class="wrap">${r.what}</td><td class="wrap">${r.by}</td>
+        <td class="num">${r.wkText||fmt(r.wk)}</td>${r.tot==null?`<td class="dim">${r.totText||'–'}</td>`:`<td class="num">${fmt(r.tot)}</td>`}<td>${r.tax}</td></tr>`;
+    }).join('');
+  }
+  const cards=(el,items)=>{el.innerHTML=items.map(([k,v,s])=>`<div><div class="eyebrow">${k}</div><div class="big">${v}</div><div class="sub">${s}</div></div>`).join('')};
+
+  function render(){
+    const preg=D($('conc').value), due=D($('due').value);
+    const ok=preg&&due&&due>add(preg,60);
+    const N=+$('net').value||0, early=+$('early').value;
+    $('earlyOut').textContent=early;
+    if(!ok){['tlSal','tlSelf'].forEach(id=>$(id).innerHTML='<tr><td colspan="7">Enter a pregnancy date and a due date at least two months later on the Overview page.</td></tr>');return}
+
+    // key dates
+    const dueSun=add(due,-due.getDay());
+    const wk24=add(due,-112);                 // 24 completed weeks (due date = 40 weeks)
+    const qStart=add(dueSun,-28), cEnd=add(qStart,-1);
+    const backDay=add(qStart,350);
+    if(!wdTouched) $('wd').value=iso(wk24);
+    $('keyDates').innerHTML=[
+      [fs(wk24),'24 completed weeks: clinical cleaning stops'],
+      [fs(qStart),'QPIP maternity starts (salaried route)'],
+      [fs(due),'Due date'],
+      [fs(backDay),'Back to work after 50 weeks']
+    ].map(([d,t])=>`<div class="kd"><b>${d}</b><span>${t}</span></div>`).join('');
+
+    // ---------- salaried ----------
+    const G=(+$('rate').value||0)*(+$('hrs').value||0)*52, Gw=G/52;
+    const netWk=.90*Math.min(G,QPIP_MAX)*NET_RATIO/52;
+    let w0=D($('wd').value)||wk24; if(w0<preg) w0=preg; if(w0>qStart) w0=qStart;
+    const sr=[]; const sal={work:0,withdraw:0,taxfree:0,mat:0,par:0,total:0};
+    if(w0>preg) sr.push({a:preg,b:add(w0,-1),what:'Working, with protocol limits (max 40 h/week, max 6 h standing per day)',by:'Clinic',wkText:fmt(Gw)+' gross',tot:span(preg,add(w0,-1))/7*Gw,tax:'Yes',kind:'work'});
+    if(w0<qStart){
+      const e1=minD(add(w0,4),cEnd);
+      sr.push({a:w0,b:e1,what:'Clinical work stops. Preventive withdrawal (first 5 working days)',by:'Clinic, at 100%',wkText:fmt(Gw)+' gross',tot:Gw*Math.min(5,span(w0,e1))/5,tax:'Yes',kind:'wd1'});
+      const s2=add(e1,1);
+      if(s2<=cEnd){const e2=minD(add(s2,13),cEnd);
+        sr.push({a:s2,b:e2,what:'Preventive withdrawal',by:'Clinic, at 90% of net (CNESST pays the clinic back)',wk:netWk,tot:span(s2,e2)/7*netWk,tax:'No',kind:'wd'});
+        const s3=add(e2,1);
+        if(s3<=cEnd) sr.push({a:s3,b:cEnd,what:'Preventive withdrawal',by:'CNESST, at 90% of net, every 2 weeks',wk:netWk,tot:span(s3,cEnd)/7*netWk,tax:'No',kind:'wd'});
+      }
+    }
+    const Wq=Math.min(G,QPIP_MAX)/52;
+    const salRows=sr.concat(qpipRows(qStart,Wq,due));
+    salRows.forEach(r=>{if(r.tot==null)return;sal.total+=r.tot;
+      if(r.kind==='work')sal.work+=r.tot; if(r.kind==='wd1')sal.withdraw+=r.tot;
+      if(r.kind==='wd'){sal.withdraw+=r.tot;sal.taxfree+=r.tot} if(r.kind==='mat')sal.mat+=r.tot; if(r.kind==='par')sal.par+=r.tot});
+    salRows.push({total:true,label:'Total',note:`${fmt(sal.taxfree)} of this is tax-free`,tot:sal.total});
+    drawTimeline($('tlSal'),salRows);
+    const wdWeeks=w0<qStart?span(w0,cEnd)/7:0;
+    cards($('sumSal'),[
+      ['Total',fmt(sal.total),'salary + withdrawal + QPIP'],
+      ['Preventive withdrawal',fmt(sal.withdraw),`${wdWeeks.toFixed(1)} weeks, ${fmt(sal.taxfree)} tax-free`],
+      ['QPIP leave',fmt(sal.mat+sal.par),`50 weeks, ${fs(qStart)} – ${fs(add(qStart,349))}`]
+    ]);
+    $('noteSal').textContent=`Salary ${fmt(G)}/year. Withdrawal pays about ${fmt(netWk)}/week (90% of an estimated ${fmt(Math.min(G,QPIP_MAX)*NET_RATIO)} take-home pay). If the clinic moves her to safe non-clinical tasks instead, she keeps her full salary. QPIP here uses her salary (${fmt(Wq)}/week average).`;
+
+    // ---------- self-employed ----------
+    const qS=add(dueSun,-7*early), Wn=Math.min(N,QPIP_MAX)/52;
+    const er=[]; const self={work:0,mat:0,par:0,total:0};
+    const workEnd=add(minD(wk24,qS),-1);
+    if(workEnd>=preg){const wks=span(preg,workEnd)/7; self.work=wks*Wn;
+      er.push({a:preg,b:workEnd,what:'Working her own shifts as she feels able',by:'Her clinics and agency',wkText:'her shifts',tot:null,totText:`Not guaranteed (about ${fmt(self.work)} at her usual pace)`,tax:'Yes'})}
+    if(wk24<qS) er.push({a:wk24,b:add(qS,-1),what:'Clinical cleaning is unsafe from 24 weeks (posture limits). No CNESST for self-employed people.',by:'Nobody',wk:0,tot:0,tax:'–'});
+    const selfRows=er.concat(qpipRows(qS,Wn,due));
+    selfRows.forEach(r=>{if(r.tot==null)return;self.total+=r.tot;if(r.kind==='mat')self.mat+=r.tot;if(r.kind==='par')self.par+=r.tot});
+    selfRows.push({total:true,label:'Guaranteed total',note:'plus whatever she earns from shifts',tot:self.total});
+    drawTimeline($('tlSelf'),selfRows);
+    const gap=wk24<qS?span(wk24,add(qS,-1))/7:0;
+    cards($('sumSelf'),[
+      ['Guaranteed',fmt(self.total),'QPIP only'],
+      ['Possible shift income',fmt(self.work),'not guaranteed, before 24 weeks'],
+      ['Unpaid weeks',`${gap.toFixed(1)} wks`,gap?`${fs(wk24)} – ${fs(add(qS,-1))}`:'none']
+    ]);
+    $('noteSelf').textContent=`QPIP uses her net self-employed income of ${fmt(N)} (${fmt(Wn)}/week average). Moving maternity earlier (up to 16 weeks) can cover the unpaid weeks, but those weeks come off the end of her leave. They aren't added.`;
+    $('refYear').innerHTML=`Benefits would start <strong>${fd(qS)}</strong>, so QPIP uses her <strong>${qS.getFullYear()-1} net income</strong>. Her ${qS.getFullYear()-1} tax return is the one that counts.`;
+
+    // ---------- home ----------
+    $('homeSalTot').textContent=fmt(sal.total);
+    $('homeSalSub').textContent=`${fmt(sal.work)} salary + ${fmt(sal.withdraw)} withdrawal + ${fmt(sal.mat+sal.par)} QPIP. ${fmt(sal.taxfree)} is tax-free.`;
+    $('homeSelfTot').textContent=fmt(self.total+self.work);
+    $('homeSelfSub').textContent=`${fmt(self.total)} QPIP is guaranteed. The other ${fmt(self.work)} assumes she works her usual pace until 24 weeks.`;
+    const bars=[
+      {name:'Salaried job',d:sal.work,e:0,c:sal.withdraw,a:sal.mat,b:sal.par},
+      {name:'Self-employed',d:0,e:self.work,c:0,a:self.mat,b:self.par}
+    ];
+    const tot=r=>r.d+r.e+r.c+r.a+r.b, max=Math.max(...bars.map(tot),1);
+    $('bars').innerHTML=bars.map(r=>`<div class="bar-row"><span>${r.name}</span><div class="track" role="img" aria-label="${r.name}: ${fmt(tot(r))}">
+      <div class="seg-d" style="width:${r.d/max*100}%"></div><div class="seg-e" style="width:${r.e/max*100}%"></div><div class="seg-c" style="width:${r.c/max*100}%"></div><div class="seg-a" style="width:${r.a/max*100}%"></div><div class="seg-b" style="width:${r.b/max*100}%"></div></div>
+      <span class="right" style="font-variant-numeric:tabular-nums;font-weight:600">${fmt(tot(r))}</span></div>`).join('');
+    const diffQ=(sal.mat+sal.par)-(self.mat+self.par);
+    $('cmpNote').innerHTML=`The salaried route pays <strong>${fmt(sal.withdraw)}</strong> for the weeks after clinical work stops, where self-employed she'd get nothing. Its QPIP is <strong>${diffQ>=0?'+':''}${fmt(diffQ)}</strong> compared with self-employed. Overall it comes out <strong>${fmt(tot(bars[0])-tot(bars[1]))}</strong> ahead, and almost all of it is guaranteed.`;
+    const row=(name,w,p)=>`<tr><td>${name}</td><td class="num">${w}</td><td class="num">${fmt(p*Wq)}</td><td class="num">${fmt(p*Wn)}</td></tr>`;
+    $('planRows').innerHTML=row('Maternity at 70%',18,.70)+row('Parental at 70%',7,.70)+row('Parental at 55%',25,.55)+
+      `<tr class="total"><td>Total</td><td class="num">50</td><td class="num">${fmt(31.25*Wq)}</td><td class="num">${fmt(31.25*Wn)}</td></tr>`;
+
+    // ---------- action plan (salaried) ----------
+    const refYr=qStart.getFullYear()-1;
+    const phases=[
+      {t:'Before you start trying',steps:[
+        {b:'Land a full-time salaried job',w:`Start by ${fs(add(preg,-28))} at the latest`,p:'The longer she has been on salary before the pregnancy, the more likely QPIP uses her salary instead of her self-employed income.',
+          l:['On payroll with T4 and RL-1 slips, not invoices or a T4A','Contract states full-time hours (35 h) and the hourly rate','Quebec clinic, not a hospital, CHSLD or school (those use a different protocol)','Ask whether the clinic uses nitrous oxide, its X-ray permit and its amalgam setup (see the CNESST section)']},
+        {b:'Pre-pregnancy checkup and vaccines',w:`By ${fs(add(preg,-35))}`,p:'Check immunity and update measles, rubella, mumps, chickenpox, whooping cough and hepatitis B. Some of these can\'t be given during pregnancy. Start folic acid.'},
+        {b:'Line up who will follow the pregnancy',w:'Now',p:'Register for a family doctor or a clinic in your area now. A doctor, specialized nurse practitioner or midwife can sign the CNESST certificate.'},
+        {b:'Protect the fallback QPIP number',w:`File her ${refYr} return by Apr 30, ${refYr+1}`,p:`If QPIP can't use her salary, it falls back to her ${refYr} net self-employed income. Report all of it, and skip optional deductions like depreciation on her car. She owes any balance by April 30, even though self-employed people have until June 15 to file.`},
+        {b:'Work full hours and avoid unpaid time off',w:`From the first day on the job until ${fs(add(w0,-1))}`,p:'Weeks with less pay lower both the QPIP average and the CNESST pay.'}
+      ]},
+      {t:'During the pregnancy',steps:[
+        {b:'First appointment: ask for the CNESST certificate',w:`About ${fs(add(preg,21))} – ${fs(add(preg,35))} (5–7 weeks)`,p:'Tell the professional she\'s a dental hygienist and bring a short list of her tasks. The certificate should cite protocol PMSD 103A.3, which covers both the early conditions and the 24-week ones.'},
+        {b:'Give the certificate to the clinic right away',w:'Same week',p:'Keep her own copy and note the date she handed it in. The clinic must apply the early limits (40 h/week, 6 h standing, nitrous oxide, X-ray and infection rules). If it can\'t, it must reassign her or she goes on withdrawal immediately.'},
+        {b:'Keep working with the early limits',w:`Until ${fs(add(w0,-1))}`,p:'Full salary. She can take unpaid time off for pregnancy appointments.'},
+        {b:'Clinical work stops at 24 completed weeks',w:fd(w0),p:'The clinic either moves her to non-clinical tasks at full pay, or she goes on preventive withdrawal. The clinic pays the first 5 working days at 100%, then 14 days at 90% of net. After that CNESST pays every 2 weeks.',
+          l:['The clinic files the reimbursement claim with CNESST, which opens her file','Once she has her CNESST file number, sign up for direct deposit','No clinical shifts elsewhere while on withdrawal. Other pay can also reduce the CNESST amount']},
+        {b:'Tell CNESST if the due date changes',w:`By ${fs(add(due,-28))}`,p:'This has to be done at least 28 days before the due date, so the end of the withdrawal moves with it.'},
+        {b:'Give the clinic written notice of maternity leave',w:`By ${fs(add(qStart,-21))}`,p:`At least 3 weeks before the leave starts. Include a certificate from her doctor or midwife with the due date, the start date (${fs(qStart)}) and the return date (${fs(backDay)}). Her job is protected during the leave.`},
+        {b:'Last CNESST day',w:fd(cEnd),p:'Withdrawal payments always end on the Saturday 4 weeks before the due-date week.'},
+        {b:'Apply to QPIP, basic plan, all 50 weeks to her',w:fd(qStart),p:`Apply online on ${fs(qStart)}, the Sunday benefits start. That's the earliest QPIP accepts. Choose the basic plan and enter her salary details. Ask the clinic for her Record of Employment. QPIP usually decides within 5 business days.`}
+      ]},
+      {t:'After the birth',steps:[
+        {b:'Baby arrives',w:`Due ${fd(due)}`,p:'Register the birth with the hospital or midwife\'s declaration. That also starts the Quebec family allowance and the Canada Child Benefit.'},
+        {b:'Parental benefits start automatically',w:`${fs(add(qStart,126))}: 70%, then ${fs(add(qStart,175))}: 55%`,p:'They follow on from maternity as planned. She can set aside extra money for tax, since QPIP is taxable.'},
+        {b:'Back to work',w:fd(backDay),p:'If she\'s still breastfeeding, a new certificate can get her reassigned or withdrawn again if the work is risky for the baby.'}
+      ]}
+    ];
+    let n=0;
+    $('actionPlan').innerHTML=phases.map(ph=>{const start=n; n+=ph.steps.length;
+      return `<div class="phase"><h3>${ph.t}</h3><ol class="steps" style="--start:${start}">${ph.steps.map(s=>`<li><div class="step"><b>${s.b}</b><span class="when">${s.w}</span><p>${s.p}</p>${s.l?`<ul>${s.l.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div></li>`).join('')}</ol></div>`}).join('');
+
+    // ---------- EI sickness ----------
+    const ins=Math.min(N,EI_MAX), eiWk=Math.min(.55*ins/52,EI_WK_MAX);
+    $('eiBody').innerHTML=`<div class="cols"><div><div class="eyebrow">Yearly cost (2026 Quebec rate 1.30%)</div><div class="big">${fmt(ins*.013)}</div><div class="sub">paid on her tax return</div></div>
+      <div><div class="eyebrow">If she can't work due to illness</div><div class="big">${fmt(eiWk)}<span class="sub">/wk</span></div><div class="sub">up to 26 weeks, max ${fmt(eiWk*26)}</div></div></div>
+      <div class="warn">She can only claim <strong>12 months after registering</strong>. It covers illness and pregnancy complications with a doctor's note, but not a normal pregnancy. Once she claims, she has to keep paying for as long as she's self-employed.</div>`;
+  }
+
+  ['conc','due','rate','hrs','net','early'].forEach(id=>$(id).addEventListener('input',render));
+  $('wd').addEventListener('input',()=>{wdTouched=true;render()});
+  $('wdReset').addEventListener('click',()=>{wdTouched=false;render()});
+  route(); render();
+})();
+</script>
